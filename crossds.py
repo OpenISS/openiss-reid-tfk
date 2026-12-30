@@ -26,9 +26,8 @@ from iotool import mkdir_if_missing, check_isfile
 
 
 import os
-os.environ['CUDA_VISIBLE_DEVICES']='2'
 
-print('version of tensorflow: {}'.format(tf.VERSION))
+print('version of tensorflow: {}'.format(tf.__version__))
 print('version of keras: {}'.format(keras.__version__))
 
 ''' global variables '''
@@ -136,7 +135,7 @@ class EpochValCallback(kcb.Callback):
         self.logger.info('training start')
 
     def on_epoch_end(self, epoch, logs):
-        lr = K.eval(self.model.optimizer.lr)
+        lr = K.get_value(self.model.optimizer.learning_rate)
         t_loss = logs.get('loss')
         t_acc = logs.get('id_categorical_accuracy')
         self.logger.info(
@@ -169,7 +168,7 @@ mkdir_if_missing('./checkpoint/')
 check_point = kcb.ModelCheckpoint(
     './checkpoint/weights.{epoch:02d}-{loss:.2f}.h5',
     monitor='loss', save_weights_only=True,
-    save_best_only=False, period=10)
+    save_best_only=False, save_freq=10 * g_steps_per_epoch)
 tensor_board = kcb.TensorBoard(
     log_dir='./logs', batch_size=g_batch_size,
     write_graph=True, update_freq='epoch')

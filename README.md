@@ -15,36 +15,71 @@ master's thesis:
 
 See also: [openiss-yolov3](https://github.com/OpenISS/openiss-yolov3).
 
-## Enviornment
+## Environment
 
-A powerful GPU is required for running the code, with Nivida GTX 1070ti, a training with the standard 120 epochs
-will take almost 4 hours.
+A powerful GPU is strongly recommended for training; CPU-only execution is possible but much slower. With an NVIDIA GTX 1070ti, training for the standard 120 epochs took almost 4 hours.
 
-This implementatoin is based on tensorflow and keras (currently not other backend are suppoted rather
-than `tf`), the tested version are listed below:
+This implementation is based on TensorFlow 2 and Keras (`tf.keras`); no other backend is supported.
 
-- python:               3.6.7
-- tensorflow:           1.12.0
-- tensorflow-base:      1.12.0
-- tensorflow-gpu:       1.12.0
-- keras:                2.2.4
-- keras-applications:   1.0.6
-- keras-base:           2.2.4
-- keras-preprocessing:  1.0.5
+The pre-requisites to prepare the environment are located in `environment.yml`
+(Python 3.10, TensorFlow 2.15 with bundled CUDA libraries, Keras 2.15). No separate
+CUDA toolkit installation is needed; on CPU-only nodes TensorFlow simply falls back to CPU.
+
+We suggest you to run the script in any Python virtual environment and install the packages versions as described in `environment.yml`.
+
+The ResNet-50 ImageNet weights are downloaded automatically on first run. On HPC systems
+with a small home-directory quota, set `KERAS_HOME` to a scratch directory before running
+`reid.py` to store the downloaded weights there (e.g. `setenv KERAS_HOME /speed-scratch/$USER/envs/keras`).
 
 ## Run
 
-Before you run, you need to speicify the dataset directory in your local machine. Go to the `reid.py` file,
+Before you run the script, you need to specify the dataset directory location. Go to the `reid.py` file,
 check the global variable named `g_data_root`. If you don't have the dataset yet, you can get the dataset by
-using the srcipt in the `datasets` folder. If you do so, set `g_data_root = './datasets'`.
+using the script in the `datasets` folder. If you do so, set `g_data_root = './datasets'`.
+
+To download the test dataset go to:  `datasets/` and run `get_dataset_market1501.sh`
 
 To train or try the model out, go to the very end of the `reid.py` file. Comment the method you don't want
-and uncomment the method you want then launch the terminal and run:
+and uncomment the method you want and run:
 
 ```
 python reid.py
 ```
 
+## Results
+The result files are located in `output/cross_ds_v/`
+
+
 ## Theory
 
 For the theory behind the code, please check with the wiki.
+
+## Configuration on Conda Virtual Environment
+- Conda/anaconda must be installed in your system
+- Clone this repo
+- To download the dataset go to:  datasets/ and run get_dataset_market1501.sh
+- In reid.py set the epochs (g_epochs=120 by default)
+- To create the environment: conda env create -f environment.yml -p /your_path/name_of_environment
+- Run conda activate /your_path/name_of_environment
+- Run python reid.py to execute the program
+- once finished: conda deactivate
+- To remove remove environment: conda env remove -p /your_path/name_of_environment
+
+## Multi-GPU Training
+
+The modern TensorFlow 2.x approach uses `tf.distribute.MirroredStrategy` for data-parallel training on multiple GPUs on a single node. The deprecated `keras.utils.multi_gpu_model()` has been removed from this codebase.
+
+To train on multiple GPUs, the model compilation and `fit_generator` calls are wrapped in `g_strategy.scope()`:
+
+```python
+g_strategy = tf.distribute.MirroredStrategy()
+print("Number of GPUs in strategy: ", g_strategy.num_replicas_in_sync)
+
+with g_strategy.scope():
+    # ... model creation and compilation ...
+    # ... model.fit() ...
+```
+
+- On a single GPU node: `g_strategy.num_replicas_in_sync` = 1
+- On a 2-GPU V100 node: `g_strategy.num_replicas_in_sync` = 2
+- Learning rate should be scaled linearly with the number of GPUs

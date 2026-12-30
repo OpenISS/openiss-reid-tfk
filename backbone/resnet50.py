@@ -25,10 +25,13 @@ from tensorflow import keras
 from keras import backend
 from keras import layers
 from keras import models
-from keras.utils import get_file, get_source_inputs, \
-                        convert_all_kernels_in_model
+from keras.utils import get_file, get_source_inputs
 from . import imagenet_utils
 from .imagenet_utils import _obtain_input_shape
+
+# Allow caching ImageNet weights in scratch space (e.g. on HPC clusters
+# where the home directory quota is small) via the KERAS_HOME variable.
+KERAS_CACHE_DIR = os.environ.get('KERAS_HOME')
 
 preprocess_input = imagenet_utils.preprocess_input
 
@@ -294,16 +297,16 @@ def ResNet50(include_top=True,
                 'resnet50_weights_tf_dim_ordering_tf_kernels.h5',
                 WEIGHTS_PATH,
                 cache_subdir='models',
+                cache_dir=KERAS_CACHE_DIR,
                 md5_hash='a7b3fe01876f51b976af0dea6bc144eb')
         else:
             weights_path = get_file(
                 'resnet50_weights_tf_dim_ordering_tf_kernels_notop.h5',
                 WEIGHTS_PATH_NO_TOP,
                 cache_subdir='models',
+                cache_dir=KERAS_CACHE_DIR,
                 md5_hash='a268eb855778b3df3c7506639542a6af')
         model.load_weights(weights_path)
-        if backend.backend() == 'theano':
-            convert_all_kernels_in_model(model)
 
     # user defined weight path
     elif weights is not None:

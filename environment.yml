@@ -1,0 +1,16 @@
+# Conda environment for OpenISS Person Re-Identification on SPEED HPC.
+# TensorFlow 2.15 with bundled CUDA 12.2 libraries runs on both CPU and
+# NVIDIA GPU nodes (V100, A2, A100) without loading a CUDA module.
+name: reid-env
+channels:
+  - defaults
+dependencies:
+  - python=3.10
+  - numpy=1.26.4
+  - pip
+  - pip:
+      - tensorflow[and-cuda]==2.15.1
+      - keras==2.15.0
+      - h5py==3.7.0
+      - pillow==12.3.0
+      - scipy==1.10.1

@@ -4,3 +4,5 @@ checkpoint/
 logs/
 .vscode/
 output/
+datasets/market1501
+weights.h5

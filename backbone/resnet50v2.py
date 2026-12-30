@@ -422,6 +422,7 @@ def ResNet(stack_fn,
         weights_path = keras_utils.get_file(file_name,
                                             BASE_WEIGHTS_PATH + file_name,
                                             cache_subdir='models',
+                                            cache_dir=os.environ.get('KERAS_HOME'),
                                             file_hash=file_hash)
         model.load_weights(weights_path)
     elif weights is not None:

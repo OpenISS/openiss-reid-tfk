@@ -17,6 +17,11 @@ import tensorflow as tf
 import numpy as np
 import keras.backend as K
 
+
+def _to_float(x):
+    return tf.cast(x, tf.float32)
+
+
 def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
     if type not in ('hard', 'all'):
         raise Exception('unsupport triplet type: {}, should be \
@@ -48,7 +53,7 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         # Get squared L2 norm for each embedding. We can just take the diagonal of `dot_product`.
         # This also provides more numerical stability (the diagonal of the result will be exactly 0).
         # shape (batch_size,)
-        square_norm = tf.diag_part(dot_product)
+        square_norm = tf.linalg.diag_part(dot_product)
 
         # Compute the pairwise distance matrix as we have:
         # ||a - b||^2 = ||a||^2  - 2 <a, b> + ||b||^2
@@ -62,7 +67,7 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         if not squared:
             # Because the gradient of sqrt is infinite when distances == 0.0 (ex: on the diagonal)
             # we need to add a small epsilon where distances == 0.0
-            mask = tf.to_float(tf.equal(distances, 0.0))
+            mask = _to_float(tf.equal(distances, 0.0))
             distances = distances + mask * 1e-16
 
             distances = tf.sqrt(distances)
@@ -186,14 +191,14 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         # Put to zero the invalid triplets
         # (where label(a) != label(p) or label(n) == label(a) or a == p)
         mask = _get_triplet_mask()
-        mask = tf.to_float(mask)
+        mask = _to_float(mask)
         triplet_loss = tf.multiply(mask, triplet_loss)
 
         # Remove negative losses (i.e. the easy triplets)
         triplet_loss = tf.maximum(triplet_loss, 0.0)
 
         # Count number of positive triplets (where triplet_loss > 0)
-        valid_triplets = tf.to_float(tf.greater(triplet_loss, 1e-16))
+        valid_triplets = _to_float(tf.greater(triplet_loss, 1e-16))
         num_positive_triplets = tf.reduce_sum(valid_triplets)
         num_valid_triplets = tf.reduce_sum(mask)
         fraction_positive_triplets = num_positive_triplets / \
@@ -227,7 +232,7 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         # For each anchor, get the hardest positive
         # First, we need to get a mask for every valid positive (they should have same label)
         mask_anchor_positive = _get_anchor_positive_triplet_mask()
-        mask_anchor_positive = tf.to_float(mask_anchor_positive)
+        mask_anchor_positive = _to_float(mask_anchor_positive)
 
         # We put to 0 any element where (a, p) is not valid (valid if a != p and label(a) == label(p))
         anchor_positive_dist = tf.multiply(mask_anchor_positive, pairwise_dist)
@@ -235,13 +240,13 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         # shape (batch_size, 1)
         hardest_positive_dist = tf.reduce_max(
             anchor_positive_dist, axis=1, keepdims=True)
-        tf.summary.scalar("hardest_positive_dist",
+        tf.compat.v1.summary.scalar("hardest_positive_dist",
                         tf.reduce_mean(hardest_positive_dist))
 
         # For each anchor, get the hardest negative
         # First, we need to get a mask for every valid negative (they should have different labels)
         mask_anchor_negative = _get_anchor_negative_triplet_mask()
-        mask_anchor_negative = tf.to_float(mask_anchor_negative)
+        mask_anchor_negative = _to_float(mask_anchor_negative)
 
         # We add the maximum value in each row to the invalid negatives (label(a) == label(n))
         max_anchor_negative_dist = tf.reduce_max(
@@ -252,7 +257,7 @@ def triplet_loss(num_pid_per_batch, num_img_per_id, margin, type='hard'):
         # shape (batch_size,)
         hardest_negative_dist = tf.reduce_min(
             anchor_negative_dist, axis=1, keepdims=True)
-        tf.summary.scalar("hardest_negative_dist",
+        tf.compat.v1.summary.scalar("hardest_negative_dist",
                         tf.reduce_mean(hardest_negative_dist))
 
         # Combine biggest d(a, p) and smallest d(a, n) into final triplet loss
